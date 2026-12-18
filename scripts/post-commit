@@ -1,0 +1,24 @@
+#!/bin/sh
+# Local Git hook for this checkout. Install by copying it to .git/hooks/post-commit.
+set -eu
+case "$(git symbolic-ref --quiet --short HEAD || true)" in
+    work|main) ;;
+    *) exit 0 ;;
+esac
+case "$(git remote get-url --push --all origin)" in
+    https://github.com/FAHASDGD/Control-Watch.git|https://github.com/FAHASDGD/Control-Watch) ;;
+    *) echo "Auto-push skipped: unexpected origin." >&2; exit 0 ;;
+esac
+for state in rebase-merge rebase-apply sequencer; do
+    if test -d "$(git rev-parse --git-path "$state")"; then exit 0; fi
+done
+# Only publish one ordinary commit on top of the known main branch.
+if test "$(git log -1 --format=%P)" != "$(git rev-parse --verify refs/remotes/origin/main)"; then
+    echo "Auto-push skipped: check unpublished commits and the remote main branch." >&2
+    exit 0
+fi
+# A normal push refuses divergent updates. Do not publish tags or additional branches.
+GIT_TERMINAL_PROMPT=0 git -c push.followTags=false push origin HEAD:refs/heads/main || {
+    echo "Auto-push failed. The commit was saved locally. Review the error above." >&2
+    exit 1
+}
